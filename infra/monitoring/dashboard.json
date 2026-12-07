@@ -1,0 +1,11 @@
+{
+  "title": "RailGrid Operations",
+  "schemaVersion": 39,
+  "panels": [
+    { "title": "Request rate", "type": "timeseries", "targets": [{ "expr": "sum by (route) (rate(railgrid_http_requests_total[5m]))" }] },
+    { "title": "HTTP latency p95", "type": "timeseries", "targets": [{ "expr": "histogram_quantile(0.95, sum by (le) (rate(railgrid_http_request_duration_seconds_bucket[5m])))" }] },
+    { "title": "Booking outcomes", "type": "timeseries", "targets": [{ "expr": "sum by (result) (rate(railgrid_booking_attempts_total[5m]))" }] },
+    { "title": "Active holds", "type": "timeseries", "targets": [{ "expr": "railgrid_holds_active" }] },
+    { "title": "Prevented seat conflicts", "type": "timeseries", "targets": [{ "expr": "sum(rate(railgrid_double_booking_prevented_total[5m]))" }] }
+  ]
+}

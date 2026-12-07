@@ -21,6 +21,7 @@ import type { AccessClaims } from './auth/tokens.js';
 import { FixtureProvider } from './train-data/fixture-provider.js';
 import { RailRadarProvider } from './train-data/provider.js';
 import { MemoryDataCache, RedisDataCache, TrainDataService } from './train-data/service.js';
+import { incrementMetric, metricLabel, observeHttpRequest } from './metrics.js';
 
 interface AppOptions {
   env: Env;
@@ -36,6 +37,17 @@ export async function buildApp({ env }: AppOptions) {
     requestIdHeader: 'x-request-id',
     requestIdLogLabel: 'requestId',
   }).withTypeProvider<ZodTypeProvider>();
+
+  app.addHook('onRequest', async (request) => {
+    request.startTime = process.hrtime.bigint();
+  });
+  app.addHook('onResponse', async (request, reply) => {
+    const route = request.routeOptions.url ?? 'unmatched';
+    const status = reply.statusCode;
+    const result = status < 400 ? 'success' : status < 500 ? 'client_error' : 'server_error';
+    incrementMetric('http_requests_total', `method="${metricLabel(request.method)}",route="${metricLabel(route)}",result="${result}"`);
+    observeHttpRequest(Number(process.hrtime.bigint() - request.startTime) / 1_000_000_000);
+  });
 
   const redis = new Redis(env.REDIS_URL, {
     lazyConnect: true,
@@ -129,5 +141,6 @@ declare module 'fastify' {
   }
   interface FastifyRequest {
     authUser: AccessClaims | null;
+    startTime: bigint;
   }
 }

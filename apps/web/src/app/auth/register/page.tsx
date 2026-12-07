@@ -7,6 +7,7 @@ import { setAuthToken } from '../../../lib/api';
 
 export default function RegisterPage() {
   const router = useRouter();
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -34,7 +35,7 @@ export default function RegisterPage() {
       const res = await fetch(`${apiUrl}/v1/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ name, email, password }),
       });
 
       if (!res.ok) {
@@ -77,8 +78,25 @@ export default function RegisterPage() {
           )}
 
           <div className="space-y-1.5">
-            <label className="text-chalk/80 text-xs font-mono uppercase">Email Address</label>
+            <label htmlFor="register-name" className="text-chalk/80 text-xs font-mono uppercase">Full Name</label>
             <input
+              id="register-name"
+              type="text"
+              required
+              minLength={1}
+              maxLength={100}
+              autoComplete="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Passenger name"
+              className="w-full bg-[#121A28] border border-steel/40 rounded px-3 py-2 text-chalk placeholder-steel/50 text-sm focus:outline-none focus:border-amber font-mono"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="register-email" className="text-chalk/80 text-xs font-mono uppercase">Email Address</label>
+            <input
+              id="register-email"
               type="email"
               required
               value={email}
@@ -89,8 +107,9 @@ export default function RegisterPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-chalk/80 text-xs font-mono uppercase">Password</label>
+            <label htmlFor="register-password" className="text-chalk/80 text-xs font-mono uppercase">Password</label>
             <input
+              id="register-password"
               type="password"
               required
               value={password}
@@ -101,8 +120,9 @@ export default function RegisterPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-chalk/80 text-xs font-mono uppercase">Confirm Password</label>
+            <label htmlFor="register-confirm-password" className="text-chalk/80 text-xs font-mono uppercase">Confirm Password</label>
             <input
+              id="register-confirm-password"
               type="password"
               required
               value={confirmPassword}

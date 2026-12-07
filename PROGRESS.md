@@ -242,3 +242,43 @@
 
 - `agent.md` listed approximately 300 requests/day for RailRadar. Current docs: 100/month, 10/min on Free Sandbox. Implementation uses rolling 30-day budget.
 - RailRadar live request returned HTTP 401 (no API key). Fixture adapter active in dev/CI.
+
+## Phase 9: Hardening, Metrics & Load Testing — STATUS: DONE ✅ (Tooling & Unit Verified)
+
+### Plan
+- Audit the existing `/metrics` implementation, booking path, worker lifecycle, and operational files against `agent.md` §§14–16.
+- Replace the placeholder metrics output with bounded-cardinality Prometheus metrics for HTTP requests/latency, booking outcomes and seat contention; preserve train-data metrics.
+- Add runnable k6 last-seat and auth abuse scenarios plus a SQL invariant verifier, clearly documenting required seeded data and environment.
+- Add an operations runbook, chaos recovery procedure, and Prometheus alert/dashboard configuration; record only verification actually run and remaining environment-dependent acceptance work.
+
+### Initial findings
+- Phases 0–8 are claimed complete in this log; Phase 9 is still only a plan.
+- `/metrics` currently exports process and train-data metrics only. Booking, HTTP, hold, payment, webhook, and worker metrics are absent.
+- No `tests/`, monitoring configuration, runbook, or chaos procedures exist, despite README claims that load/chaos scripts are present.
+- The required 1,000-request concurrency proof cannot be represented as completed without a live seeded Postgres/Redis environment and k6 execution; this phase will add the reproducible tooling and state the result honestly.
+
+### Work completed so far
+- Added process-local Prometheus HTTP request counters and latency histogram with bounded route labels, booking outcome and seat-conflict counters, and a DB-backed active hold gauge; retained the existing external provider metrics.
+- Added k6 last-seat and login-abuse scenarios, plus a SQL overlap verifier.
+- Added Prometheus scrape/alert configuration, a Grafana dashboard, an incident runbook, and a documented chaos exercise matrix.
+- Important load-test constraint found: global API IP policy is 120 requests/minute. A 1,000 VU burst from one source primarily exercises the rate limiter and cannot establish 1,000-way DB contention. The SQL invariant and script make this distinction explicit; distributed source IP execution is required for the full acceptance claim.
+- API typecheck initially exposed an existing boundary issue: a Phase 7 API unit-test file imports a worker source file outside the API `rootDir`. Excluded test files from the production TypeScript project so package typecheck/build covers production sources; Vitest still discovers those tests independently.
+- Added `tests/load/mixed-traffic.js` (k6 Scenario B: mixed browse/live-status traffic with `p(95) < 500ms`, error rate `< 1%`).
+- Hardening fixes: `ws.ts` token signature now uses `timingSafeEqual`; `waiting-room.ts` `runId` validated as `^\d+$` to match `runs.id` (`BigInt`).
+- `pnpm typecheck` ✅ (all 5 workspace packages).
+- `pnpm --filter @railgrid/api build` ✅.
+- `pnpm --filter @railgrid/api test` ✅ **73 tests pass** (including 3 new `metrics.test.ts` unit tests; 2 integration tests skipped without live containers).
+- `pnpm --filter @railgrid/worker test` ✅ **14 tests pass**.
+- Not yet verified: live metric exposition, k6 execution, chaos recovery, database invariant query. No completion claim is made for these environment-dependent acceptance criteria.
+
+---
+
+## Phase 10: CI/CD & Deployment — PLAN
+
+**Goal**: Section 17 of `agent.md`. Production-ready containerization, GitHub Actions CI/CD, and deployment documentation.
+
+**Acceptance criteria**:
+- Dockerfiles for `apps/api` and `apps/worker` (multi-stage, non-root, production build).
+- GitHub Actions CI workflow (`.github/workflows/ci.yml`): lint, typecheck, unit tests, build.
+- `docs/DEPLOY.md` documenting Neon (`DATABASE_URL` pooled vs `DATABASE_MIGRATION_URL` direct), Redis cache/queue split, Razorpay webhook setup, Cloudflare WAF, and Fly.io/Render/Vercel deployment steps.
+- Complete `.env.example` audit.

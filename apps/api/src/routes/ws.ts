@@ -11,7 +11,7 @@
  *   - Heartbeat ping every 30s; close on pong timeout
  *   - Best-effort: Redis subscription errors log and close the socket cleanly
  */
-import { createHmac } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { Redis } from 'ioredis';
@@ -36,7 +36,9 @@ function verifyWsToken(
   if (parts.length !== 2) return null;
   const [body, sig] = parts as [string, string];
   const expected = createHmac('sha256', secret).update(body).digest('base64url');
-  if (sig !== expected) return null;
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as {
       sub: string;

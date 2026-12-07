@@ -20,7 +20,7 @@ export async function waitingRoomRoutes(app: FastifyInstance) {
     {
       preHandler: authenticate,
       schema: {
-        body: z.object({ runId: z.string().uuid() }),
+        body: z.object({ runId: z.string().regex(/^\d+$/) }),
         response: {
           200: z.object({ position: z.number(), queueLength: z.number(), runId: z.string() }),
           409: z.object({ error: z.string(), message: z.string() }),
@@ -51,7 +51,7 @@ export async function waitingRoomRoutes(app: FastifyInstance) {
     {
       preHandler: authenticate,
       schema: {
-        querystring: z.object({ runId: z.string().uuid() }),
+        querystring: z.object({ runId: z.string().regex(/^\d+$/) }),
         response: {
           200: z.object({
             inQueue: z.boolean(),
@@ -86,7 +86,7 @@ export async function waitingRoomRoutes(app: FastifyInstance) {
     {
       preHandler: authenticate,
       schema: {
-        body: z.object({ runId: z.string().uuid() }),
+        body: z.object({ runId: z.string().regex(/^\d+$/) }),
         response: { 200: z.object({ left: z.boolean() }) },
       },
     },

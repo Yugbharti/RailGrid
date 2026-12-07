@@ -1,0 +1,18 @@
+groups:
+  - name: railgrid
+    rules:
+      - alert: RailGridHighServerErrorRate
+        expr: sum(rate(railgrid_http_requests_total{result="server_error"}[5m])) / clamp_min(sum(rate(railgrid_http_requests_total[5m])), 1) > 0.05
+        for: 5m
+        labels: { severity: page }
+        annotations: { summary: "RailGrid API 5xx rate is above 5%" }
+      - alert: RailGridApiScrapeMissing
+        expr: up{job="railgrid-api"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: "RailGrid API metrics endpoint is unavailable" }
+      - alert: RailGridSeatContentionSpike
+        expr: increase(railgrid_double_booking_prevented_total[5m]) > 100
+        for: 2m
+        labels: { severity: warning }
+        annotations: { summary: "High booking seat contention in the last five minutes" }

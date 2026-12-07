@@ -1,11 +1,24 @@
 import { FastifyInstance } from 'fastify';
 import { getTrainDataMetrics } from '../train-data/metrics.js';
+import { renderApplicationMetrics } from '../metrics.js';
+import { prisma } from '@railgrid/db';
 
 export async function metricsRoutes(app: FastifyInstance) {
-  // Prometheus-compatible metrics endpoint (placeholder - will be enhanced with real metrics)
   app.get('/metrics', async (_request, reply) => {
     const trainData = getTrainDataMetrics();
+    let activeHolds = 'NaN';
+    try {
+      const rows = await prisma.$queryRaw<Array<{ count: bigint }>>`SELECT count(*) AS count FROM seat_allocations
+        WHERE status = 'HELD' AND hold_expires_at > now()`;
+      activeHolds = String(rows[0]?.count ?? 0);
+    } catch {
+      // Keep the scrape useful during DB outages; NaN makes the unavailable value explicit.
+    }
     const metrics = [
+      renderApplicationMetrics(),
+      '# HELP railgrid_holds_active Current unexpired held seat allocations',
+      '# TYPE railgrid_holds_active gauge',
+      `railgrid_holds_active ${activeHolds}`,
       `# HELP railgrid_info RailGrid application info`,
       `# TYPE railgrid_info gauge`,
       `railgrid_info{version="0.0.1",node_env="${app.env.NODE_ENV}"} 1`,

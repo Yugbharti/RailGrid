@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { ERROR_CODES, createBookingSchema, type CreateBookingInput } from '@railgrid/shared';
 import { prisma, Prisma } from '@railgrid/db';
 import { authenticate } from '../auth/guard.js';
+import { incrementMetric, metricLabel } from '../metrics.js';
 
 const HOLD_SECONDS = 10 * 60;
 const MAX_ADVANCE_DAYS = 60;
@@ -176,7 +177,18 @@ export async function bookingRoutes(app: FastifyInstance) {
       if (typeof key !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) {
         fail(400, ERROR_CODES.VALIDATION_ERROR, 'A UUID v4 Idempotency-Key header is required.');
       }
-      const result = await createHold(request.body, request.authUser!.sub, request.id, key);
+      let result: Awaited<ReturnType<typeof createHold>>;
+      try {
+        result = await createHold(request.body, request.authUser!.sub, request.id, key);
+        incrementMetric('railgrid_booking_attempts_total', `result="${result.replay ? 'replay' : 'created'}"`);
+      } catch (error) {
+        const status = error instanceof BookingFailure ? error.statusCode : 500;
+        const code = error instanceof BookingFailure ? error.code : 'INTERNAL';
+        const resultLabel = code === ERROR_CODES.SEAT_TAKEN || code === ERROR_CODES.INSUFFICIENT_SEATS ? 'seat_conflict' : status >= 500 ? 'error' : 'rejected';
+        incrementMetric('railgrid_booking_attempts_total', `result="${resultLabel}"`);
+        if (resultLabel === 'seat_conflict') incrementMetric('railgrid_double_booking_prevented_total', `reason="${metricLabel(code)}"`);
+        throw error;
+      }
       if (!result.replay && result.statusCode === 201) {
         try {
           const bookingData = (result.body as { booking?: { runId: string; seats: Array<{ id: string }> } })?.booking;
