@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, Test & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.1.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm --filter @railgrid/db db:generate
+
+      - name: Typecheck all packages
+        run: pnpm typecheck
+
+      - name: Run unit tests
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://railgrid:railgrid@localhost:5432/railgrid
+          REDIS_URL: redis://localhost:6379
+          QUEUE_REDIS_URL: redis://localhost:6380
+          JWT_ACCESS_SECRET: ci-test-access-secret-at-least-32-chars
+          REFRESH_TOKEN_PEPPER: ci-test-refresh-pepper-at-least-32-chars
+          OUTBOX_ENCRYPTION_KEY: ci-test-outbox-key-at-least-32-chars!!
+          TRAIN_DATA_PROVIDER: fixture
+        run: |
+          pnpm --filter @railgrid/api test
+          pnpm --filter @railgrid/worker test
+
+      - name: Build API, Worker & Web
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:4000
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+        run: |
+          pnpm --filter @railgrid/api build
+          pnpm --filter @railgrid/worker build
+          pnpm --filter @railgrid/web build
+
+  secrets:
+    name: Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,10 @@
+node_modules
+.git
+.env
+.env.*
+!.env.example
+.next
+.turbo
+dist
+coverage
+*.log
